@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SYNAPSE AI · DeepSeek-style</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+:root{
+  --bg:#09090b; --sidebar:#0f0f12; --border:rgba(255,255,255,.12);
+  --muted:#a1a1aa; --hover:rgba(255,255,255,.06);
+  --font-weight:450;
+  --font-size:15px;
+  --text:#ffffff;
+  --card:rgba(255,255,255,.04);
+  --accent:#a78bfa;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);overflow:hidden;display:flex;font-weight:var(--font-weight);transition:background .4s ease,color .4s ease}
+
+.glow-bg{position:fixed;inset:0;z-index:-2;pointer-events:none;overflow:hidden}
+.glow-bg::before{content:"";position:absolute;top:-20%;left:-10%;width:70vmax;height:70vmax;
+  background:radial-gradient(circle at 30% 40%,rgba(120,80,255,.18),transparent 70%);
+  border-radius:50%;filter:blur(40px);animation:floatGlow 18s ease-in-out infinite alternate}
+.glow-bg::after{content:"";position:absolute;bottom:-10%;right:-5%;width:60vmax;height:60vmax;
+  background:radial-gradient(circle at 70% 60%,rgba(0,210,255,.12),transparent 70%);
+  border-radius:50%;filter:blur(40px);animation:floatGlow2 22s ease-in-out infinite alternate}
+@keyframes floatGlow{0%{transform:translate(0,0) scale(1);opacity:.6}100%{transform:translate(6%,8%) scale(1.15);opacity:1}}
+@keyframes floatGlow2{0%{transform:translate(0,0) scale(1);opacity:.5}100%{transform:translate(-8%,-6%) scale(1.2);opacity:.9}}
+
+#weatherCanvas{position:fixed;inset:0;z-index:-1;pointer-events:none}
+
+button{position:relative;overflow:hidden;cursor:pointer;border:none;background:transparent;color:var(--text);
+  transition:all .2s cubic-bezier(.2,.9,.4,1);font-weight:500;border-radius:9999px;font-size:inherit}
+button:active{transform:scale(.96)}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.3);
+  transform:scale(0);animation:rippleAnim .6s ease-out;pointer-events:none}
+@keyframes rippleAnim{to{transform:scale(4);opacity:0}}
+
+.sidebar{width:260px;background:var(--sidebar);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;padding:1rem .75rem;gap:.5rem;
+  transition:transform .3s cubic-bezier(.2,.9,.4,1),background .4s;z-index:100;flex-shrink:0}
+.sidebar-logo{display:flex;align-items:center;gap:.5rem;font-size:1.2rem;font-weight:600;padding:.5rem .75rem 1rem}
+.glow-dot{width:10px;height:10px;background:#fff;border-radius:50%;
+  box-shadow:0 0 12px 2px rgba(255,255,255,.8),0 0 30px 5px rgba(160,120,255,.6);
+  animation:pulseDot 2s infinite alternate}
+@keyframes pulseDot{0%{box-shadow:0 0 8px 1px #fff,0 0 20px 3px rgba(160,120,255,.5)}
+  100%{box-shadow:0 0 16px 3px #fff,0 0 40px 8px rgba(160,120,255,.9)}}
+
+.new-chat-btn{display:flex;align-items:center;gap:.5rem;padding:.7rem 1rem;
+  background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:12px;font-size:.9rem}
+.new-chat-btn:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3)}
+.sidebar-section{color:var(--muted);font-size:.75rem;padding:.5rem .75rem;text-transform:uppercase;letter-spacing:.05em;margin-top:.5rem}
+.chat-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:.25rem;padding:0 .25rem}
+.chat-item{padding:.6rem .75rem;border-radius:10px;font-size:.85rem;color:#d4d4d8;cursor:pointer;
+  transition:background .2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:fadeIn .3s both}
+.chat-item:hover{background:var(--hover)}
+.chat-item.active{background:rgba(167,139,250,.15);color:#fff;border:1px solid rgba(167,139,250,.3)}
+@keyframes fadeIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+
+.sidebar-footer{padding:.75rem;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:.5rem}
+.user-chip{display:flex;align-items:center;gap:.6rem;padding:.5rem .75rem;border-radius:10px;
+  background:rgba(255,255,255,.04);border:1px solid var(--border);font-size:.85rem;cursor:pointer}
+.user-chip:hover{background:rgba(255,255,255,.08)}
+.user-avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#22d3ee);
+  display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;color:#09090b}
+.user-chip-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+
+.main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:.75rem 1.25rem;
+  border-bottom:1px solid var(--border);background:rgba(9,9,11,.6);backdrop-filter:blur(12px);transition:background .4s}
+.topbar-left{display:flex;align-items:center;gap:.75rem}
+.menu-toggle{display:none;background:rgba(255,255,255,.06);border:1px solid var(--border);
+  width:36px;height:36px;border-radius:10px;align-items:center;justify-content:center;font-size:1.2rem}
+.topbar-title{font-size:.95rem;font-weight:500;color:#d4d4d8}
+.topbar-right{display:flex;align-items:center;gap:.5rem}
+.status-badge{display:flex;align-items:center;gap:.5rem;font-size:.8rem;color:var(--muted);
+  background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:9999px;padding:.3rem .9rem}
+.status-dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80}
+.status-dot.offline{background:var(--muted);box-shadow:0 0 6px var(--muted)}
+.btn-api{background:#fff;color:#09090b;padding:.5rem 1.1rem;font-weight:600;font-size:.8rem;
+  box-shadow:0 4px 14px rgba(255,255,255,.15)}
+.btn-api:hover{background:#eaeef5;transform:translateY(-2px)}
+.btn-ghost{background:rgba(255,255,255,.06);border:1px solid var(--border);
+  padding:.5rem 1rem;font-size:.8rem;color:#d4d4d8}
+.btn-ghost:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
+
+.chat-area{flex:1;overflow-y:auto;padding:1.5rem 1rem;display:flex;flex-direction:column;
+  gap:1.2rem;scroll-behavior:smooth}
+.chat-area::-webkit-scrollbar{width:6px}
+.chat-area::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:3px}
+
+.welcome{max-width:640px;margin:auto;text-align:center;padding:2rem 1rem;animation:fadeUp .7s both}
+.welcome h1{font-size:2.2rem;font-weight:650;line-height:1.15;letter-spacing:-.03em;margin-bottom:.8rem}
+.welcome p{color:var(--muted);font-size:1.05rem;line-height:1.5;margin-bottom:1.5rem}
+.welcome-chips{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center}
+.welcome-chip{background:rgba(255,255,255,.05);border:1px solid var(--border);color:#d4d4d8;
+  padding:.6rem 1.2rem;font-size:.85rem;transition:all .2s}
+.welcome-chip:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff;transform:translateY(-2px)}
+
+.message{max-width:760px;width:100%;margin:0 auto;display:flex;gap:.8rem;animation:fadeUp .5s both}
+.message.user{flex-direction:row-reverse}
+.msg-avatar{width:32px;height:32px;border-radius:50%;flex-shrink:0;display:flex;
+  align-items:center;justify-content:center;font-size:.8rem;font-weight:700}
+.msg-avatar.user{background:linear-gradient(135deg,#a78bfa,#22d3ee);color:#09090b}
+.msg-avatar.ai{background:rgba(255,255,255,.08);border:1px solid var(--border);color:#fff}
+.msg-bubble{padding:.8rem 1.1rem;border-radius:18px;font-size:var(--font-size);line-height:1.6;
+  max-width:100%;word-wrap:break-word;white-space:pre-wrap;font-weight:var(--font-weight)}
+.message.user .msg-bubble{background:rgba(167,139,250,.18);border:1px solid rgba(167,139,250,.3);border-top-right-radius:6px}
+.message.ai .msg-bubble{background:rgba(255,255,255,.05);border:1px solid var(--border);border-top-left-radius:6px;color:#e4e4e7}
+.message.ai.loading .msg-bubble{color:var(--muted);font-style:italic}
+.message.ai.error .msg-bubble{color:#fca5a5;border-color:rgba(220,38,38,.3)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.msg-meta{font-size:.7rem;color:var(--muted);margin-top:.4rem;font-weight:400}
+
+.input-container{padding:1rem 1.25rem 1.5rem;background:linear-gradient(to top,var(--bg) 60%,transparent)}
+.input-wrapper{max-width:760px;margin:0 auto;background:rgba(255,255,255,.04);
+  border:1px solid var(--border);border-radius:24px;padding:.5rem .5rem .5rem 1.2rem;
+  display:flex;align-items:flex-end;gap:.6rem;transition:border-color .2s,box-shadow .2s}
+.input-wrapper:focus-within{border-color:rgba(255,255,255,.3);box-shadow:0 0 0 3px rgba(255,255,255,.05)}
+.input-wrapper textarea{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-size:var(--font-size);
+  resize:none;max-height:160px;min-height:24px;padding:.5rem 0;line-height:1.5;font-family:inherit;font-weight:400}
+.input-wrapper textarea::placeholder{color:#52525b}
+.input-actions{display:flex;align-items:center;gap:.4rem}
+.mode-select{background:rgba(255,255,255,.06);border:1px solid var(--border);color:#d4d4d8;
+  padding:.4rem .8rem;font-size:.8rem;border-radius:9999px;cursor:pointer;outline:none}
+.mode-select option{background:#18181b;color:#fff}
+.send-btn{background:#fff;color:#09090b;width:38px;height:38px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:700;flex-shrink:0}
+.send-btn:hover:not(:disabled){background:#eaeef5;transform:scale(1.08)}
+.send-btn:disabled{opacity:.4;cursor:not-allowed}
+.provider-toggle{display:flex;gap:.3rem;background:rgba(255,255,255,.04);border-radius:9999px;padding:.2rem}
+.provider-toggle button{padding:.3rem .8rem;font-size:.75rem;color:var(--muted);border-radius:9999px}
+.provider-toggle button.active{background:rgba(255,255,255,.15);color:#fff}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);
+  display:flex;align-items:center;justify-content:center;z-index:1000;opacity:0;pointer-events:none;
+  transition:opacity .25s;padding:1rem}
+.modal-overlay.active{opacity:1;pointer-events:all}
+.modal{background:rgba(20,20,25,.92);backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.15);
+  border-radius:28px;padding:1.8rem;width:100%;max-width:560px;
+  box-shadow:0 40px 80px -20px rgba(0,0,0,.9);transform:scale(.95) translateY(10px);
+  transition:transform .25s cubic-bezier(.2,.9,.4,1),background .4s;max-height:92vh;overflow-y:auto}
+.modal-overlay.active .modal{transform:scale(1) translateY(0)}
+.modal h2{font-weight:600;font-size:1.3rem;margin-bottom:1.2rem}
+.field{margin-bottom:1rem}
+.field label{display:block;color:var(--muted);font-size:.8rem;margin-bottom:.4rem}
+.field input, .field select{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--border);color:var(--text);
+  padding:.8rem 1.2rem;font-size:.9rem;border-radius:9999px;outline:none}
+.field input:focus, .field select:focus{border-color:rgba(255,255,255,.4);box-shadow:0 0 0 3px rgba(255,255,255,.05)}
+.modal-actions{display:flex;justify-content:flex-end;gap:.6rem;margin-top:.8rem;flex-wrap:wrap}
+.btn-secondary{background:transparent;border:1px solid rgba(255,255,255,.2);color:#d4d4d8;padding:.6rem 1.4rem;font-size:.85rem}
+.btn-secondary:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.4)}
+.btn-primary{background:#fff;color:#09090b;padding:.6rem 1.6rem;font-weight:600;font-size:.85rem}
+.btn-primary:hover{background:#eaeef5;transform:translateY(-2px)}
+.social-btns{display:flex;flex-direction:column;gap:.6rem;margin-top:.8rem}
+.social-btn{display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.7rem 1.2rem;
+  border-radius:9999px;font-weight:500;font-size:.85rem;transition:all .2s}
+.social-btn.google{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#fff}
+.social-btn.google:hover{background:rgba(255,255,255,.16);transform:translateY(-2px)}
+.social-btn.telegram{background:rgba(34,158,217,.15);border:1px solid rgba(34,158,217,.4);color:#7dd3fc}
+.social-btn.telegram:hover{background:rgba(34,158,217,.25);transform:translateY(-2px)}
+.divider{display:flex;align-items:center;gap:.8rem;color:var(--muted);font-size:.75rem;margin:.8rem 0}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.1)}
+
+.profile-head{display:flex;align-items:center;gap:1rem;margin-bottom:1.2rem}
+.avatar{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#22d3ee);
+  display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:700;color:#09090b;
+  box-shadow:0 0 25px rgba(167,139,250,.5);animation:avatarPulse 3s infinite alternate}
+@keyframes avatarPulse{0%{box-shadow:0 0 20px rgba(167,139,250,.4)}100%{box-shadow:0 0 35px rgba(34,211,238,.6)}}
+.profile-name{font-size:1.2rem;font-weight:600}
+.profile-email{color:var(--muted);font-size:.85rem}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;margin:1.2rem 0}
+.stat{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
+  border-radius:16px;padding:.8rem;text-align:center;transition:transform .2s,border-color .2s}
+.stat:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.25)}
+.stat-value{font-size:1.5rem;font-weight:700;background:linear-gradient(135deg,#a78bfa,#22d3ee);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.stat-label{color:var(--muted);font-size:.75rem;margin-top:.2rem}
+
+.settings-tabs{display:flex;gap:.4rem;margin-bottom:1rem;flex-wrap:wrap}
+.stab{padding:.45rem 1rem;border-radius:9999px;border:1px solid var(--border);background:rgba(255,255,255,.03);
+  color:var(--muted);font-size:.8rem}
+.stab.active{background:#fff;color:#09090b;border-color:#fff}
+.spanel{display:none}
+.spanel.active{display:block;animation:fadeUp .3s both}
+.settings-grid{display:flex;flex-direction:column;gap:.8rem}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  padding:.7rem .9rem;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:16px}
+.setting-row label{font-size:.85rem;color:var(--text)}
+.setting-row input[type=range]{width:120px;accent-color:var(--accent)}
+.setting-row input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.setting-row select{background:rgba(0,0,0,.4);border:1px solid var(--border);color:var(--text);padding:.3rem .7rem;border-radius:9999px;font-size:.8rem}
+.theme-picker{display:flex;gap:.6rem;flex-wrap:wrap}
+.theme-opt{padding:.5rem 1rem;border-radius:9999px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--text);font-size:.8rem}
+.theme-opt.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(167,139,250,.25)}
+.accent-row{display:flex;gap:.4rem;flex-wrap:wrap}
+.accent-dot{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform .15s}
+.accent-dot:hover{transform:scale(1.12)}
+.accent-dot.active{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.4)}
+
+.preview-box{position:relative;height:150px;border-radius:20px;overflow:hidden;border:1px solid var(--border);margin-top:.6rem}
+.preview-box .p-bg{position:absolute;inset:0}
+.preview-box .p-content{position:relative;z-index:2;padding:1rem;color:var(--text);font-weight:var(--font-weight);font-size:var(--font-size)}
+.preview-box .p-bubble{display:inline-block;padding:.4rem .8rem;border-radius:14px;background:rgba(255,255,255,.08);
+  border:1px solid var(--border);font-size:.8rem;margin-top:.4rem}
+.preview-canvas{position:absolute;inset:0;z-index:1;pointer-events:none}
+
+@media(max-width:768px){
+  .sidebar{position:fixed;top:0;left:0;height:100%;transform:translateX(-100%);box-shadow:4px 0 30px rgba(0,0,0,.6)}
+  .sidebar.open{transform:translateX(0)}
+  .menu-toggle{display:flex}
+  .welcome h1{font-size:1.6rem}
+  .topbar-title{display:none}
+}
+@media(max-width:480px){
+  .input-wrapper{padding:.4rem .4rem .4rem .9rem}
+  .mode-select{padding:.3rem .5rem;font-size:.7rem}
+  .provider-toggle button{padding:.25rem .5rem;font-size:.7rem}
+}
+</style>
+</head>
+<body>
+<div class="glow-bg"></div>
+<canvas id="weatherCanvas"></canvas>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo"><span class="glow-dot"></span><span>SYNAPSE AI</span></div>
+  <button class="new-chat-btn" id="newChatBtn">＋ Новый чат</button>
+  <div class="sidebar-section">История</div>
+  <div class="chat-list" id="chatList"></div>
+  <div class="sidebar-footer">
+    <div class="user-chip" id="userChip">
+      <div class="user-avatar" id="userAvatar">?</div>
+      <span class="user-chip-name" id="userChipName">Войти</span>
+    </div>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="menu-toggle" id="menuToggle">☰</button>
+      <span class="topbar-title" id="topbarTitle">Новый чат</span>
+    </div>
+    <div class="topbar-right">
+      <div class="status-badge"><span class="status-dot" id="statusDot"></span><span id="statusText">API не подключён</span></div>
+      <button class="btn-ghost" id="openSettingsBtn">⚙ Настройки</button>
+      <button class="btn-api" id="openModalBtn">Подключить API</button>
+    </div>
+  </div>
+
+  <div class="chat-area" id="chatArea">
+    <div class="welcome" id="welcome">
+      <h1>Чем помочь?</h1>
+      <p>Опиши задачу — сгенерирую текст, код или бизнес-идеи.</p>
+      <div class="welcome-chips">
+        <button class="welcome-chip" data-prompt="Напиши продающий заголовок для лендинга онлайн-курса по Python">Продающий заголовок</button>
+        <button class="welcome-chip" data-prompt="Напиши функцию на Python для сортировки списка по убыванию">Python сортировка</button>
+        <button class="welcome-chip" data-prompt="Придумай 5 бизнес-идей для стартапа в сфере экологии">5 бизнес-идей</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="input-container">
+    <div class="input-wrapper">
+      <textarea id="promptInput" placeholder="Напиши сообщение..." rows="1"></textarea>
+      <div class="input-actions">
+        <select class="mode-select" id="modeSelect">
+          <option value="text">Текст</option>
+          <option value="code">Код</option>
+          <option value="ideas">Идеи</option>
+        </select>
+        <div class="provider-toggle" id="providerToggle">
+          <button class="active" data-provider="openrouter">OR</button>
+          <button data-provider="groq">GQ</button>
+        </div>
+        <button class="send-btn" id="sendBtn" title="Отправить">↑</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2>Настройки API</h2>
+    <div class="field"><label>OpenRouter API Key</label><input type="password" id="openrouterKeyInput" placeholder="sk-or-..."></div>
+    <div class="field"><label>Groq API Key</label><input type="password" id="groqKeyInput" placeholder="gsk_..."></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="closeModalBtn">Закрыть</button>
+      <button class="btn-primary" id="saveKeysBtn">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <h2>Настройки сайта</h2>
+    <div class="settings-tabs">
+      <button class="stab active" data-stab="general">Основные</button>
+      <button class="stab" data-stab="theme">Тема и погода</button>
+    </div>
+
+    <div class="spanel active" id="spanel-general">
+      <div class="settings-grid">
+        <div class="setting-row">
+          <label>Тёмная тема</label>
+          <input type="checkbox" id="setDark" checked>
+        </div>
+        <div class="setting-row">
+          <label>Жирность текста</label>
+          <input type="range" id="setWeight" min="400" max="700" step="50" value="450">
+        </div>
+        <div class="setting-row">
+          <label>Размер шрифта</label>
+          <input type="range" id="setFontSize" min="13" max="18" step="1" value="15">
+        </div>
+        <div class="setting-row">
+          <label>Убирать markdown (*, **, #)</label>
+          <input type="checkbox" id="setStripMd" checked>
+        </div>
+        <div class="setting-row">
+          <label>Провайдер по умолчанию</label>
+          <select id="setProvider">
+            <option value="openrouter">OpenRouter</option>
+            <option value="groq">Groq</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>Показывать метаданные ответа</label>
+          <input type="checkbox" id="setMeta" checked>
+        </div>
+      </div>
+      <div class="settings-actions" style="display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1rem">
+        <button class="btn-secondary" id="exportBtn">Экспорт чатов</button>
+        <button class="btn-secondary" id="importBtn">Импорт чатов</button>
+        <input type="file" id="importFile" accept=".json" style="display:none">
+        <button class="btn-secondary" id="clearHistoryBtn">Очистить историю</button>
+        <button class="btn-secondary" id="resetKeysBtn">Сбросить ключи</button>
+      </div>
+    </div>
+
+    <div class="spanel" id="spanel-theme">
+      <div class="settings-grid">
+        <div class="setting-row" style="flex-direction:column;align-items:flex-start">
+          <label>Тема</label>
+          <div class="theme-picker" id="themePicker">
+            <button class="theme-opt active" data-theme="dark">Тёмная</button>
+            <button class="theme-opt" data-theme="light">Светлая</button>
+            <button class="theme-opt" data-theme="custom">Кастомная</button>
+          </div>
+        </div>
+        <div class="setting-row" style="flex-direction:column;align-items:flex-start">
+          <label>Акцентный цвет</label>
+          <div class="accent-row" id="accentRow">
+            <span class="accent-dot" data-color="#a78bfa" style="background:#a78bfa"></span>
+            <span class="accent-dot" data-color="#22d3ee" style="background:#22d3ee"></span>
+            <span class="accent-dot" data-color="#4ade80" style="background:#4ade80"></span>
+            <span class="accent-dot" data-color="#f472b6" style="background:#f472b6"></span>
+            <span class="accent-dot" data-color="#facc15" style="background:#facc15"></span>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label>Погода на фоне</label>
+          <select id="setWeather">
+            <option value="none">Нет</option>
+            <option value="snow">Снег</option>
+            <option value="rain">Дождь</option>
+            <option value="stars">Звёзды</option>
+            <option value="fog">Туман</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>Предпросмотр темы</label>
+          <button class="btn-secondary" id="previewBtn">Показать</button>
+        </div>
+        <div class="preview-box" id="previewBox">
+          <div class="p-bg" id="previewBg"></div>
+          <canvas class="preview-canvas" id="previewCanvas"></canvas>
+          <div class="p-content">
+            <strong>Предпросмотр</strong>
+            <div class="p-bubble">Так выглядит сообщение в выбранной теме.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" id="closeSettingsBtn">Закрыть</button>
+      <button class="btn-primary" id="saveSettingsBtn">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="authModal">
+  <div class="modal">
+    <h2>Вход в кабинет</h2>
+    <div class="field"><label>Email</label><input type="email" id="loginEmail" placeholder="you@example.com"></div>
+    <div class="field"><label>Пароль</label><input type="password" id="loginPass" placeholder="••••••••"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="closeAuthBtn">Закрыть</button>
+      <button class="btn-primary" id="loginBtn">Войти / Регистрация</button>
+    </div>
+    <div class="divider">или</div>
+    <div class="social-btns">
+      <button class="social-btn google" id="googleBtn">🔵 Войти через Google</button>
+      <button class="social-btn telegram" id="telegramBtn">✈️ Войти через Telegram</button>
+    </div>
+    <p style="color:var(--muted);font-size:.75rem;margin-top:.8rem;line-height:1.4">
+      Google и Telegram требуют настройки Client ID / бота — см. инструкцию в alert.
+    </p>
+  </div>
+</div>
+
+<div class="modal-overlay" id="profileModal">
+  <div class="modal">
+    <div class="profile-head">
+      <div class="avatar" id="profileAvatar">?</div>
+      <div>
+        <div class="profile-name" id="profileName">Пользователь</div>
+        <div class="profile-email" id="profileEmail">email@example.com</div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="stat-value" id="statChats">0</div><div class="stat-label">Чатов</div></div>
+      <div class="stat"><div class="stat-value" id="statMessages">0</div><div class="stat-label">Сообщений</div></div>
+      <div class="stat"><div class="stat-value" id="statDays">1</div><div class="stat-label">Дней</div></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="closeProfileBtn">Закрыть</button>
+      <button class="btn-primary" id="logoutBtn">Выйти</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+
+function ripple(e){
+  const btn = e.currentTarget;
+  const r = document.createElement('span');
+  const rect = btn.getBoundingClientRect();
+  const size = Math.max(rect.width, rect.height);
+  r.className = 'ripple';
+  r.style.width = r.style.height = size + 'px';
+  r.style.left = (e.clientX - rect.left - size/2) + 'px';
+  r.style.top = (e.clientY - rect.top - size/2) + 'px';
+  btn.appendChild(r);
+  setTimeout(() => r.remove(), 600);
+}
+document.querySelectorAll('button').forEach(b => b.addEventListener('click', ripple));
+
+let currentMode = 'text', currentProvider = 'openrouter', isLoading = false;
+let openrouterKey = localStorage.getItem('openrouter_api_key') || '';
+let groqKey = localStorage.getItem('groq_api_key') || '';
+let currentUser = JSON.parse(localStorage.getItem('synapse_user') || 'null');
+let chats = JSON.parse(localStorage.getItem('synapse_chats') || '[]');
+let activeChatId = null;
+
+let settings = Object.assign({
+  dark: true,
+  weight: 450,
+  fontSize: 15,
+  stripMd: true,
+  provider: 'openrouter',
+  showMeta: true,
+  theme: 'dark',
+  accent: '#a78bfa',
+  weather: 'none'
+}, JSON.parse(localStorage.getItem('synapse_settings') || '{}'));
+
+const SYSTEM_PROMPTS = {
+  text: 'Ты — профессиональный копирайтер. Пиши ярко и лаконично на русском. Не задавай уточняющих вопросов.',
+  code: 'Ты — senior-разработчик. Пиши чистый код с комментариями на русском. Не задавай уточняющих вопросов.',
+  ideas: 'Ты — бизнес-стратег. Предлагай креативные бизнес-идеи с описанием аудитории. Не задавай уточняющих вопросов.'
+};
+const MODELS = { openrouter:'openrouter/free', groq:'openai/gpt-oss-120b' };
+
+/* ===== ПОГОДА ===== */
+const weatherCanvas = $('weatherCanvas');
+const weatherCtx = weatherCanvas.getContext('2d');
+let particles = [];
+let weatherType = 'none';
+
+function resizeWeather(){
+  weatherCanvas.width = window.innerWidth;
+  weatherCanvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeWeather);
+
+function initParticles(){
+  const W = window.innerWidth, H = window.innerHeight;
+  particles = [];
+  const count = weatherType === 'snow' ? 120 : weatherType === 'rain' ? 160 : weatherType === 'stars' ? 100 : 40;
+  for(let i=0;i<count;i++){
+    particles.push({
+      x: Math.random()*W,
+      y: Math.random()*H,
+      r: Math.random()*2+0.5,
+      vx: (Math.random()-0.5)*0.6,
+      vy: weatherType === 'rain' ? (Math.random()*3+3) : (Math.random()*0.8+0.3),
+      a: Math.random()*0.5+0.2
+    });
+  }
+}
+
+function drawWeather(){
+  const W = weatherCanvas.width, H = weatherCanvas.height;
+  weatherCtx.clearRect(0,0,W,H);
+  if(weatherType === 'none') return;
+
+  if(weatherType === 'fog'){
+    weatherCtx.fillStyle = 'rgba(255,255,255,0.03)';
+    for(let i=0;i<3;i++){
+      weatherCtx.beginPath();
+      weatherCtx.arc(W*(0.2+i*0.3), H*(0.3+Math.sin(Date.now()/3000+i)*0.2), W*0.4, 0, Math.PI*2);
+      weatherCtx.fill();
+    }
+    requestAnimationFrame(drawWeather);
+    return;
+  }
+
+  particles.forEach(p => {
+    if(weatherType === 'rain'){
+      weatherCtx.strokeStyle = `rgba(180,220,255,${p.a})`;
+      weatherCtx.lineWidth = 1.2;
+      weatherCtx.beginPath();
+      weatherCtx.moveTo(p.x, p.y);
+      weatherCtx.lineTo(p.x, p.y + 12);
+      weatherCtx.stroke();
+      p.y += p.vy;
+      p.x += p.vx * 0.3;
+    } else if(weatherType === 'snow'){
+      weatherCtx.fillStyle = `rgba(255,255,255,${p.a})`;
+      weatherCtx.beginPath();
+      weatherCtx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      weatherCtx.fill();
+      p.y += p.vy;
+      p.x += p.vx + Math.sin(Date.now()/1500 + p.y*0.01)*0.4;
+    } else if(weatherType === 'stars'){
+      weatherCtx.fillStyle = `rgba(255,255,255,${p.a * (0.5 + 0.5*Math.sin(Date.now()/800 + p.x))})`;
+      weatherCtx.beginPath();
+      weatherCtx.arc(p.x, p.y, p.r*0.8, 0, Math.PI*2);
+      weatherCtx.fill();
+    }
+    if(p.y > H + 10){ p.y = -10; p.x = Math.random()*W; }
+    if(p.y < -10 && weatherType !== 'rain'){ p.y = H + 10; }
+  });
+  requestAnimationFrame(drawWeather);
+}
+
+function setWeather(type){
+  weatherType = type;
+  initParticles();
+  if(type !== 'none' && type !== 'fog') drawWeather();
+  else weatherCtx.clearRect(0,0,weatherCanvas.width,weatherCanvas.height);
+}
+
+/* ===== ПРЕДПРОСМОТР ===== */
+const previewBg = $('previewBg');
+const previewCanvas = $('previewCanvas');
+const previewCtx = previewCanvas.getContext('2d');
+
+function resizePreview(){
+  const box = $('previewBox');
+  if(!box) return;
+  previewCanvas.width = box.clientWidth;
+  previewCanvas.height = box.clientHeight;
+}
+window.addEventListener('resize', resizePreview);
+
+function drawPreviewWeather(){
+  if(!previewCanvas.width || !previewCanvas.height) return;
+  const W = previewCanvas.width, H = previewCanvas.height;
+  previewCtx.clearRect(0,0,W,H);
+  if(settings.weather === 'snow'){
+    for(let i=0;i<30;i++){
+      const x = (i*37 + (Date.now()/30)) % W;
+      const y = (i*61 + (Date.now()/50)) % H;
+      previewCtx.fillStyle = 'rgba(255,255,255,0.8)';
+      previewCtx.beginPath();
+      previewCtx.arc(x, y, 2, 0, Math.PI*2);
+      previewCtx.fill();
+    }
+    requestAnimationFrame(drawPreviewWeather);
+  } else if(settings.weather === 'rain'){
+    for(let i=0;i<40;i++){
+      const x = (i*29) % W;
+      const y = (i*43 + (Date.now()/20)) % H;
+      previewCtx.strokeStyle = 'rgba(180,220,255,0.7)';
+      previewCtx.beginPath();
+      previewCtx.moveTo(x, y);
+      previewCtx.lineTo(x, y+10);
+      previewCtx.stroke();
+    }
+    requestAnimationFrame(drawPreviewWeather);
+  }
+}
+
+function updatePreview(){
+  const theme = settings.theme;
+  let bg, text, border;
+  if(theme === 'light'){ bg = '#f4f4f5'; text = '#09090b'; border = 'rgba(0,0,0,.12)'; }
+  else if(theme === 'custom'){ bg = '#101018'; text = '#ffffff'; border = 'rgba(255,255,255,.15)'; }
+  else { bg = '#09090b'; text = '#ffffff'; border = 'rgba(255,255,255,.12)'; }
+
+  previewBg.style.background = bg;
+  const pb = $('previewBox');
+  pb.style.background = bg;
+  pb.style.color = text;
+  pb.style.borderColor = border;
+  $('previewBg').style.background = `radial-gradient(circle at 30% 40%, ${settings.accent}33, transparent 70%)`;
+  resizePreview();
+  if(settings.weather === 'snow' || settings.weather === 'rain') drawPreviewWeather();
+  else previewCtx.clearRect(0,0,previewCanvas.width,previewCanvas.height);
+}
+
+/* ===== ПРИМЕНЕНИЕ НАСТРОЕК ===== */
+function applySettings(){
+  document.documentElement.style.setProperty('--font-weight', settings.weight);
+  document.documentElement.style.setProperty('--font-size', settings.fontSize + 'px');
+  document.documentElement.style.setProperty('--accent', settings.accent);
+
+  if(settings.theme === 'light'){
+    document.documentElement.style.setProperty('--bg', '#f4f4f5');
+    document.documentElement.style.setProperty('--sidebar', '#ffffff');
+    document.documentElement.style.setProperty('--text', '#09090b');
+    document.documentElement.style.setProperty('--border', 'rgba(0,0,0,.12)');
+    document.documentElement.style.setProperty('--muted', '#52525b');
+  } else if(settings.theme === 'custom'){
+    document.documentElement.style.setProperty('--bg', '#101018');
+    document.documentElement.style.setProperty('--sidebar', '#16161f');
+    document.documentElement.style.setProperty('--text', '#ffffff');
+    document.documentElement.style.setProperty('--border', 'rgba(255,255,255,.15)');
+    document.documentElement.style.setProperty('--muted', '#a1a1aa');
+  } else {
+    document.documentElement.style.setProperty('--bg', '#09090b');
+    document.documentElement.style.setProperty('--sidebar', '#0f0f12');
+    document.documentElement.style.setProperty('--text', '#ffffff');
+    document.documentElement.style.setProperty('--border', 'rgba(255,255,255,.12)');
+    document.documentElement.style.setProperty('--muted', '#a1a1aa');
+  }
+
+  currentProvider = settings.provider;
+  document.querySelectorAll('#providerToggle button').forEach(b => {
+    b.classList.toggle('active', b.dataset.provider === settings.provider);
+  });
+
+  setWeather(settings.weather);
+}
+
+/* ===== ОЧИСТКА MARKDOWN ===== */
+function stripMarkdown(text){
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/__(.*?)__/g, '$1')
+    .replace(/\*(.*?)\*/g, '$1')
+    .replace(/_(.*?)_/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/```[\s\S]*?```/g, m => m.replace(/```/g, ''))
+    .replace(/^[-*+]\s+/gm, '• ')
+    .trim();
+}
+
+/* ===== ВКЛАДКИ НАСТРОЕК ===== */
+document.querySelectorAll('.stab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.stab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.spanel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    $('spanel-' + tab.dataset.stab).classList.add('active');
+  });
+});
+
+document.querySelectorAll('.theme-opt').forEach(opt => {
+  opt.addEventListener('click', () => {
+    document.querySelectorAll('.theme-opt').forEach(o => o.classList.remove('active'));
+    opt.classList.add('active');
+    settings.theme = opt.dataset.theme;
+    updatePreview();
+  });
+});
+document.querySelectorAll('.accent-dot').forEach(dot => {
+  dot.addEventListener('click', () => {
+    document.querySelectorAll('.accent-dot').forEach(d => d.classList.remove('active'));
+    dot.classList.add('active');
+    settings.accent = dot.dataset.color;
+    updatePreview();
+  });
+});
+$('setWeather').addEventListener('change', () => {
+  settings.weather = $('setWeather').value;
+  updatePreview();
+});
+$('previewBtn').addEventListener('click', updatePreview);
+
+/* ===== МОДАЛКИ ===== */
+$('openModalBtn').addEventListener('click', () => {
+  $('openrouterKeyInput').value = openrouterKey;
+  $('groqKeyInput').value = groqKey;
+  $('modalOverlay').classList.add('active');
+});
+$('closeModalBtn').addEventListener('click', () => $('modalOverlay').classList.remove('active'));
+$('modalOverlay').addEventListener('click', e => { if(e.target === $('modalOverlay')) $('modalOverlay').classList.remove('active'); });
+$('saveKeysBtn').addEventListener('click', () => {
+  openrouterKey = $('openrouterKeyInput').value.trim();
+  groqKey = $('groqKeyInput').value.trim();
+  localStorage.setItem('openrouter_api_key', openrouterKey);
+  localStorage.setItem('groq_api_key', groqKey);
+  updateStatus();
+  $('modalOverlay').classList.remove('active');
+});
+
+$('openSettingsBtn').addEventListener('click', () => {
+  $('setDark').checked = settings.dark;
+  $('setWeight').value = settings.weight;
+  $('setFontSize').value = settings.fontSize;
+  $('setStripMd').checked = settings.stripMd;
+  $('setProvider').value = settings.provider;
+  $('setMeta').checked = settings.showMeta;
+  $('setWeather').value = settings.weather;
+  document.querySelectorAll('.theme-opt').forEach(o => o.classList.toggle('active', o.dataset.theme === settings.theme));
+  document.querySelectorAll('.accent-dot').forEach(d => d.classList.toggle('active', d.dataset.color === settings.accent));
+  $('settingsModal').classList.add('active');
+  setTimeout(() => { resizePreview(); updatePreview(); }, 50);
+});
+$('closeSettingsBtn').addEventListener('click', () => $('settingsModal').classList.remove('active'));
+$('settingsModal').addEventListener('click', e => { if(e.target === $('settingsModal')) $('settingsModal').classList.remove('active'); });
+$('saveSettingsBtn').addEventListener('click', () => {
+  settings.dark = $('setDark').checked;
+  settings.weight = +$('setWeight').value;
+  settings.fontSize = +$('setFontSize').value;
+  settings.stripMd = $('setStripMd').checked;
+  settings.provider = $('setProvider').value;
+  settings.showMeta = $('setMeta').checked;
+  localStorage.setItem('synapse_settings', JSON.stringify(settings));
+  applySettings();
+  renderMessages();
+  $('settingsModal').classList.remove('active');
+});
+
+$('clearHistoryBtn').addEventListener('click', () => {
+  if(!confirm('Очистить всю историю чатов?')) return;
+  chats = []; activeChatId = null; saveChats(); renderChatList(); renderMessages();
+});
+$('resetKeysBtn').addEventListener('click', () => {
+  if(!confirm('Сбросить сохранённые API ключи?')) return;
+  openrouterKey = ''; groqKey = '';
+  localStorage.removeItem('openrouter_api_key'); localStorage.removeItem('groq_api_key');
+  updateStatus();
+});
+$('exportBtn').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(chats, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'synapse_chats.json'; a.click();
+  URL.revokeObjectURL(a.href);
+});
+$('importBtn').addEventListener('click', () => $('importFile').click());
+$('importFile').addEventListener('change', e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try { chats = JSON.parse(r.result); saveChats(); renderChatList(); renderMessages(); alert('Импорт успешён'); }
+    catch(_) { alert('Ошибка импорта'); }
+  };
+  r.readAsText(f);
+});
+
+document.querySelectorAll('#providerToggle button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#providerToggle button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    currentProvider = b.dataset.provider;
+  });
+});
+
+$('modeSelect').addEventListener('change', e => { currentMode = e.target.value; });
+$('menuToggle').addEventListener('click', () => $('sidebar').classList.toggle('open'));
+
+const ta = $('promptInput');
+ta.addEventListener('input', () => {
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight, 160) + 'px';
+});
+
+function newChat(){
+  const id = 'c' + Date.now();
+  chats.push({ id, title: 'Новый чат', messages: [], createdAt: Date.now() });
+  activeChatId = id;
+  saveChats();
+  renderChatList();
+  renderMessages();
+  $('topbarTitle').textContent = 'Новый чат';
+}
+function saveChats(){ localStorage.setItem('synapse_chats', JSON.stringify(chats)); }
+function getActiveChat(){ return chats.find(c => c.id === activeChatId); }
+
+function renderChatList(){
+  const list = $('chatList');
+  list.innerHTML = '';
+  chats.slice().reverse().forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'chat-item' + (c.id === activeChatId ? ' active' : '');
+    el.textContent = c.title;
+    el.addEventListener('click', () => {
+      activeChatId = c.id;
+      renderChatList();
+      renderMessages();
+      $('topbarTitle').textContent = c.title;
+      $('sidebar').classList.remove('open');
+    });
+    list.appendChild(el);
+  });
+}
+
+function renderMessages(){
+  const area = $('chatArea');
+  const chat = getActiveChat();
+  if(!chat || !chat.messages.length){
+    area.innerHTML = `
+      <div class="welcome" id="welcome">
+        <h1>Чем помочь?</h1>
+        <p>Опиши задачу — сгенерирую текст, код или бизнес-идеи.</p>
+        <div class="welcome-chips">
+          <button class="welcome-chip" data-prompt="Напиши продающий заголовок для лендинга онлайн-курса по Python">Продающий заголовок</button>
+          <button class="welcome-chip" data-prompt="Напиши функцию на Python для сортировки списка по убыванию">Python сортировка</button>
+          <button class="welcome-chip" data-prompt="Придумай 5 бизнес-идей для стартапа в сфере экологии">5 бизнес-идей</button>
+        </div>
+      </div>`;
+    bindWelcomeChips();
+    return;
+  }
+  area.innerHTML = '';
+  chat.messages.forEach(m => area.appendChild(createMessageEl(m)));
+  area.scrollTop = area.scrollHeight;
+}
+
+function createMessageEl(m){
+  const el = document.createElement('div');
+  el.className = 'message ' + m.role + (m.loading ? ' loading' : '') + (m.error ? ' error' : '');
+  const avatar = document.createElement('div');
+  avatar.className = 'msg-avatar ' + m.role;
+  avatar.textContent = m.role === 'user' ? 'Я' : 'AI';
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble';
+  bubble.textContent = m.content;
+  if(settings.showMeta && m.meta){
+    const meta = document.createElement('div');
+    meta.className = 'msg-meta';
+    meta.textContent = m.meta;
+    bubble.appendChild(meta);
+  }
+  el.appendChild(avatar);
+  el.appendChild(bubble);
+  return el;
+}
+
+function bindWelcomeChips(){
+  document.querySelectorAll('.welcome-chip').forEach(ch => {
+    ch.addEventListener('click', () => {
+      $('promptInput').value = ch.dataset.prompt;
+      sendPrompt();
+    });
+  });
+}
+
+$('newChatBtn').addEventListener('click', newChat);
+
+async function sendPrompt(){
+  if(isLoading) return;
+  const prompt = ta.value.trim();
+  if(!prompt) return;
+
+  const key = currentProvider === 'openrouter' ? openrouterKey : groqKey;
+  if(!key){ $('modalOverlay').classList.add('active'); return; }
+
+  if(!activeChatId) newChat();
+  const chat = getActiveChat();
+  if(chat.messages.length === 0) chat.title = prompt.slice(0, 40);
+
+  chat.messages.push({ role:'user', content: prompt });
+  const aiMsg = { role:'ai', content:'Думаю...', loading:true };
+  chat.messages.push(aiMsg);
+  saveChats();
+  renderChatList();
+  renderMessages();
+
+  ta.value = ''; ta.style.height = 'auto';
+  isLoading = true;
+  $('sendBtn').disabled = true;
+
+  const systemPrompt = SYSTEM_PROMPTS[currentMode];
+  const model = MODELS[currentProvider];
+  let url, headers;
+  if(currentProvider === 'openrouter'){
+    url = 'https://openrouter.ai/api/v1/chat/completions';
+    headers = {
+      'Content-Type':'application/json',
+      'Authorization':`Bearer ${key}`,
+      'HTTP-Referer': window.location.href,
+      'X-Title':'SYNAPSE AI'
+    };
+  } else {
+    url = 'https://api.groq.com/openai/v1/chat/completions';
+    headers = {
+      'Content-Type':'application/json',
+      'Authorization':`Bearer ${key}`
+    };
+  }
+  const body = {
+    model,
+    messages:[
+      {role:'system', content:systemPrompt},
+      {role:'user', content:prompt}
+    ],
+    temperature:0.7,
+    max_tokens:1024
+  };
+
+  try{
+    const res = await fetch(url, { method:'POST', headers, body:JSON.stringify(body) });
+    if(!res.ok){
+      let msg = `Ошибка ${res.status}`;
+      try{ const e = await res.json(); msg = (e.error && e.error.message) || e.message || msg; }catch(_){}
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    let answer = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || 'Пустой ответ.';
+    if(settings.stripMd) answer = stripMarkdown(answer);
+    aiMsg.content = answer;
+    aiMsg.loading = false;
+    aiMsg.meta = `${currentProvider} · ${model}`;
+  }catch(err){
+    aiMsg.content = `❌ Ошибка: ${err.message || 'Проверьте ключ и соединение.'}`;
+    aiMsg.loading = false;
+    aiMsg.error = true;
+  }finally{
+    isLoading = false;
+    $('sendBtn').disabled = false;
+    saveChats();
+    renderMessages();
+  }
+}
+
+$('sendBtn').addEventListener('click', sendPrompt);
+ta.addEventListener('keydown', e => {
+  if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendPrompt(); }
+});
+
+async function hashPassword(pw, salt){
+  const enc = new TextEncoder();
+  const buf = await crypto.subtle.digest('SHA-256', enc.encode(salt + ':' + pw));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+$('userChip').addEventListener('click', () => {
+  if(currentUser){ openProfile(); } else { $('authModal').classList.add('active'); }
+});
+$('closeAuthBtn').addEventListener('click', () => $('authModal').classList.remove('active'));
+$('authModal').addEventListener('click', e => { if(e.target === $('authModal')) $('authModal').classList.remove('active'); });
+
+$('loginBtn').addEventListener('click', async () => {
+  const email = $('loginEmail').value.trim().toLowerCase();
+  const pass = $('loginPass').value;
+  if(!email || !pass){ alert('Введите email и пароль'); return; }
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ alert('Некорректный email'); return; }
+  if(pass.length < 4){ alert('Пароль минимум 4 символа'); return; }
+  const users = JSON.parse(localStorage.getItem('synapse_users') || '{}');
+  const hash = await hashPassword(pass, 'synapse_salt_v1');
+  if(users[email]){
+    if(users[email].hash !== hash){ alert('Неверный пароль'); return; }
+    currentUser = { email, name: users[email].name, createdAt: users[email].createdAt };
+  } else {
+    currentUser = { email, name: email.split('@')[0], createdAt: Date.now() };
+    users[email] = { hash, name: currentUser.name, createdAt: currentUser.createdAt };
+    localStorage.setItem('synapse_users', JSON.stringify(users));
+  }
+  localStorage.setItem('synapse_user', JSON.stringify(currentUser));
+  $('authModal').classList.remove('active');
+  $('loginEmail').value = ''; $('loginPass').value = '';
+  updateAuthUI();
+});
+
+function updateAuthUI(){
+  if(currentUser){
+    $('userAvatar').textContent = (currentUser.name || currentUser.email || '?')[0].toUpperCase();
+    $('userChipName').textContent = currentUser.name || currentUser.email;
+  } else {
+    $('userAvatar').textContent = '?';
+    $('userChipName').textContent = 'Войти';
+  }
+}
+
+function openProfile(){
+  $('profileAvatar').textContent = (currentUser.name || currentUser.email || '?')[0].toUpperCase();
+  $('profileName').textContent = currentUser.name || 'Пользователь';
+  $('profileEmail').textContent = currentUser.email || '';
+  const totalMsgs = chats.reduce((s,c)=>s+c.messages.length,0);
+  $('statChats').textContent = chats.length;
+  $('statMessages').textContent = totalMsgs;
+  const days = Math.max(1, Math.ceil((Date.now() - (currentUser.createdAt||Date.now()))/86400000));
+  $('statDays').textContent = days;
+  $('profileModal').classList.add('active');
+}
+$('closeProfileBtn').addEventListener('click', () => $('profileModal').classList.remove('active'));
+$('profileModal').addEventListener('click', e => { if(e.target === $('profileModal')) $('profileModal').classList.remove('active'); });
+$('logoutBtn').addEventListener('click', () => {
+  currentUser = null;
+  localStorage.removeItem('synapse_user');
+  updateAuthUI();
+  $('profileModal').classList.remove('active');
+});
+
+$('googleBtn').addEventListener('click', () => {
+  alert('Google OAuth требует Client ID.\n\n1. console.cloud.google.com → Credentials\n2. Create OAuth client ID → Web\n3. Authorized origins: http://localhost:8000\n4. Вставьте Client ID в код и подключите gsi/client');
+});
+$('telegramBtn').addEventListener('click', () => {
+  alert('Telegram Login требует бота.\n\n1. @BotFather → /newbot\n2. /setdomain → localhost или домен\n3. Вставьте виджет telegram-widget.js с data-telegram-login="YOUR_BOT"');
+});
+
+function updateStatus(){
+  const anyKey = !!openrouterKey || !!groqKey;
+  $('statusDot').classList.toggle('offline', !anyKey);
+  $('statusText').textContent = anyKey ? 'API подключён ✓' : 'API не подключён';
+  $('openModalBtn').style.display = anyKey ? 'none' : 'block';
+}
+
+function init(){
+  resizeWeather();
+  updateStatus();
+  updateAuthUI();
+  applySettings();
+  if(chats.length){ activeChatId = chats[chats.length-1].id; $('topbarTitle').textContent = chats[chats.length-1].title; }
+  renderChatList();
+  renderMessages();
+  setTimeout(() => { resizePreview(); updatePreview(); }, 100);
+}
+init();
+
+})();
+</script>
+</body>
+</html>
