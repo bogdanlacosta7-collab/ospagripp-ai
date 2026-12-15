@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SYNAPSE AI · DeepSeek-style</title>
+<!-- Telegram Mini App SDK -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
 :root{
@@ -437,6 +439,18 @@ button:active{transform:scale(.96)}
 (function(){
 "use strict";
 const $ = id => document.getElementById(id);
+
+/* ===== TELEGRAM MINI APP INIT ===== */
+let tg = null;
+try {
+  if (window.Telegram && window.Telegram.WebApp) {
+    tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+    // Опционально: применить тему Telegram
+    // if (tg.themeParams.bg_color) { ... }
+  }
+} catch (e) { console.warn('Telegram WebApp init failed', e); }
 
 function ripple(e){
   const btn = e.currentTarget;
